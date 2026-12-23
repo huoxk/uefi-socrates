@@ -1,0 +1,157 @@
+##
+#
+#  Copyright (c) 2011 - 2022, ARM Limited. All rights reserved.
+#  Copyright (c) 2014, Linaro Limited. All rights reserved.
+#  Copyright (c) 2015 - 2020, Intel Corporation. All rights reserved.
+#  Copyright (c) 2018, Bingxing Wang. All rights reserved.
+#  Copyright (c) Microsoft Corporation.
+#
+#  SPDX-License-Identifier: BSD-2-Clause-Patent
+#
+##
+################################################################################
+#
+# Defines Section - statements that will be processed to create a Makefile.
+#
+################################################################################
+[Defines]
+  PLATFORM_NAME                  = socrates
+  PLATFORM_GUID                  = 6B1D0C4A-3E57-4C9B-9C1D-8F0A6E42D7B1
+  PLATFORM_VERSION               = 0.1
+  DSC_SPECIFICATION              = 0x00010005
+  OUTPUT_DIRECTORY               = Build/socratesPkg
+  SUPPORTED_ARCHITECTURES        = AARCH64
+  BUILD_TARGETS                  = RELEASE|DEBUG
+  SKUID_IDENTIFIER               = DEFAULT
+  FLASH_DEFINITION               = socratesPkg/socrates.fdf
+  USE_CUSTOM_DISPLAY_DRIVER      = 0
+
+  #
+  # 0 = SM8550-AB
+  # 1 = SM8550-AC
+  #
+  SOC_TYPE                       = 0
+
+!include KailuaPkg/KailuaPkg.dsc.inc
+
+[PcdsFixedAtBuild]
+  #
+  # DDR Memory
+  #
+  gArmTokenSpaceGuid.PcdSystemMemoryBase|0x80000000
+
+  #
+  # UEFI Stack
+  #
+  gArmPlatformTokenSpaceGuid.PcdCPUCoresStackBase|0xA760D000
+  gArmPlatformTokenSpaceGuid.PcdCPUCorePrimaryStackSize|0x40000
+
+  #
+  # SMBIOS
+  #
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemManufacturer|"Xiaomi"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemModel|"Redmi K60 Pro"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailModel|"socrates"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemRetailSku|"socrates"
+  gSiliciumPkgTokenSpaceGuid.PcdSmbiosSystemBoardModel|"Redmi K60 Pro"
+
+  #
+  # Simple Frame Buffer
+  #
+  # The stock socrates overlay carries the M11 42 02 0a dual-DSI DSC panel
+  # (1440x3200). ABL leaves it scanning out the "cont_splash_region"
+  # (0xB8000000, 0x2B00000) declared in stock dtbo entry 51, so SimpleFbDxe
+  # can publish a GOP on that same buffer without touching DSI/MDP.
+  #
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferWidth|1440
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferHeight|3200
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferColorDepth|32
+  #
+  # DEBUG builds route SerialPortLib/DebugLib to FrameBufferSerialPortLib
+  # (SiliciumPkg.dsc.inc), i.e. every DEBUG() line is drawn on the panel. A
+  # small per-line delay makes the boot log readable on camera; it has no effect
+  # on RELEASE builds (BaseSerialPortLibNull), so keep it for bring-up.
+  #
+  gSiliciumPkgTokenSpaceGuid.PcdFrameBufferDelay|10000
+
+  #
+  # Platform PEI
+  #
+  gQcomPkgTokenSpaceGuid.PcdPlatformType|"LA"
+
+  #
+  # UniXNU / Advanced Logger
+  #
+  gUniXNUPkgTokenSpaceGuid.PcdUniXNUDeviceModel|"socrates"
+  gUniXNUPkgTokenSpaceGuid.PcdUniXNUDebugLevel|0x00000002
+  gUniXNUPkgTokenSpaceGuid.PcdUniXNUUserdataPayloadOffset|0x240000000
+  gAdvLoggerPkgTokenSpaceGuid.PcdAdvancedLoggerPages|256
+
+[LibraryClasses]
+  #
+  # Memory Libraries
+  #
+  MemoryMapLib|socratesPkg/Library/MemoryMapLib/MemoryMapLib.inf
+
+  #
+  # QCOM Libraries
+  #
+  ConfigurationMapLib|socratesPkg/Library/ConfigurationMapLib/ConfigurationMapLib.inf
+
+  #
+  # UniXNU Libraries
+  #
+  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
+  FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
+
+  #
+  # Advanced Logger & QR export (Tools -> Advanced Logger)
+  #
+  DebugLib|AdvLoggerPkg/Library/BaseDebugLibAdvancedLogger/BaseDebugLibAdvancedLogger.inf
+  AssertLib|AdvLoggerPkg/Library/AssertLib/AssertLib.inf
+  AdvancedLoggerHdwPortLib|AdvLoggerPkg/Library/AdvancedLoggerHdwPortLib/AdvancedLoggerHdwPortLib.inf
+  AdvancedLoggerAccessLib|AdvLoggerPkg/Library/AdvancedLoggerAccessLib/AdvancedLoggerAccessLib.inf
+  QrEncoderLib|MsGraphicsPkg/Library/QrEncoderLib/QrEncoderLib.inf
+
+[LibraryClasses.common.SEC]
+  #
+  # Sec.c calls BaseDebugLibSerialPortConstructor unconditionally; keep the
+  # serial debug library for SEC so the constructor resolves in both DEBUG
+  # and RELEASE builds.
+  #
+  DebugLib|MdePkg/Library/BaseDebugLibSerialPort/BaseDebugLibSerialPort.inf
+
+[LibraryClasses.common.DXE_CORE]
+  AdvancedLoggerLib|AdvLoggerPkg/Library/AdvancedLoggerLib/DxeCore/AdvancedLoggerLib.inf
+
+[LibraryClasses.common.DXE_DRIVER, LibraryClasses.common.UEFI_DRIVER, LibraryClasses.common.UEFI_APPLICATION]
+  AdvancedLoggerLib|AdvLoggerPkg/Library/AdvancedLoggerLib/Dxe/AdvancedLoggerLib.inf
+
+[LibraryClasses.common.DXE_RUNTIME_DRIVER]
+  AdvancedLoggerLib|AdvLoggerPkg/Library/AdvancedLoggerLib/Runtime/AdvancedLoggerLib.inf
+
+[Components]
+  #
+  # ACPI Tables
+  #
+  # TODO(socrates): Silicon/ACPI tables for this board do not exist yet. The
+  # SM8550 QRD table set below keeps AcpiTableDxe happy and gives the OS a
+  # syntactically valid ACPI namespace; it must be replaced with tables dumped
+  # from socrates stock firmware (or generated by UniXNU) before an OS install.
+  #
+  qrd8550/AcpiTables.inf
+
+  #
+  # UniXNU
+  #
+  # The boot manager application plus its registrar DXE driver (which publishes
+  # a Boot#### option for the application) and the Darwin/Linux loader driver.
+  # UNIXNU_ROOT points to a UniXNU checkout; see PORTING.md.
+  #
+  UniXNUPkg/Application/UniXNU/UniXNU.inf
+  UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
+  UniXNUPkg/Driver/AdvancedLogDxe/AdvancedLogDxe.inf
+  # Publishes the FDT initrd as Block I/O; DiskIoDxe and FatPkg expose the
+  # payload filesystem. Reused from the current uefi-sheng integration.
+  UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
+  DarwinBootPkg/Driver/DarwinBoot.inf

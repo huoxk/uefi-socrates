@@ -1,0 +1,34 @@
+#
+# Boot Shim Configs
+#
+# The BootShim is assembled with FD_BASE/FD_SIZE, so these values must match
+# socratesPkg/Library/MemoryMapLib ("FD Reserved" + "UEFI FD") and the FD
+# window ABL hands over at 0xA7000000 (4 MiB, same as the other Xiaomi kalama
+# ports).
+#
+[boot_shim]
+requires_kernel_header = true
+
+#
+# UEFI FD Configs
+#
+[uefi_fd]
+base = 0xA7100000
+size = 0x300000
+
+#
+# Android Boot Image Kernel Configs
+#
+[boot_image_kernel]
+kernel_compression = "gzip"
+append_dtb         = true
+
+#
+# Android Boot Image Configs
+#
+# Stock socrates boot_a.img is a header v4 image (kernel only, ramdisk lives
+# in vendor_boot), and socrates ABL requires header v4 to reach UEFI display
+# (header v0 produced a black screen).
+#
+[boot_image]
+header_version = 4
